@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ডিফল্ট লোন নোটিশ জেনারেটর</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap');
+
+        :root {
+            --primary-dark: #1e293b;
+            --legal-red: #b91c1c;
+            --border-gray: #cbd5e1;
+        }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #f1f5f9;
+            color: var(--primary-dark);
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .input-card {
+            max-width: 850px;
+            margin: 0 auto 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-left: 8px solid var(--legal-red);
+        }
+
+        h2 { text-align: center; margin-bottom: 25px; color: var(--legal-red); }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .field { display: flex; flex-direction: column; }
+        label { font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+        
+        input, select {
+            padding: 12px;
+            border: 1px solid var(--border-gray);
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        .full-width { grid-column: span 2; }
+
+        .actions {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            text-transform: uppercase;
+        }
+
+        .gen-btn { background: #0f172a; color: white; }
+        .print-btn { background: var(--legal-red); color: white; display: none; }
+
+        /* Letter Styling */
+        #letter-template {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 25mm;
+            margin: 0 auto;
+            background: white;
+            display: none;
+            box-sizing: border-box;
+            line-height: 1.6;
+            font-size: 16px;
+        }
+
+        .bank-header {
+            text-align: center;
+            border-bottom: 2px double #000;
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+        }
+
+        .subject-line {
+            font-weight: bold;
+            text-decoration: underline;
+            margin: 25px 0;
+            text-align: justify;
+        }
+
+        .data-tag { font-weight: 700; color: #000; }
+        .footer { margin-top: 80px; width: 250px; text-align: center; float: right; }
+
+        @media print {
+            .input-card { display: none; }
+            body { padding: 0; background: white; }
+            #letter-template { display: block !important; box-shadow: none; margin: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="input-card">
+    <h2>ঋণ খেলাপী (Defaulted) তাগাদা পত্র জেনারেটর</h2>
+    <div class="form-grid">
+        <div class="field">
+            <label>ঋণগ্রহীতার নাম</label>
+            <input type="text" id="bName" placeholder="উদা: মোঃ শফিক উল্লাহ">
+        </div>
+        <div class="field">
+            <label>হিসাব নম্বর</label>
+            <input type="text" id="accNo" placeholder="Loan AC-100200300">
+        </div>
+        <div class="field">
+            <label>বকেয়া মোট পরিমাণ (টাকা)</label>
+            <input type="number" id="totalDue" placeholder="৫০০০০০">
+        </div>
+        <div class="field">
+            <label>খেলাপী হওয়ার তারিখ</label>
+            <input type="date" id="defDate">
+        </div>
+        <div class="field">
+            <label>ঋণের শ্রেণী (Loan Class)</label>
+            <select id="loanClass">
+                <option value="Sub-standard (এসএস)">নিম্নমান (Sub-standard)</option>
+                <option value="Doubtful (ডিএফ)">সন্দেহজনক (Doubtful)</option>
+                <option value="Bad/Loss (বিএল)">মন্দ বা লোকসান (Bad/Loss)</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>নোটিশের পর্যায়</label>
+            <select id="noticeLevel">
+                <option value="১ম">১ম তাগাদা (সতর্কতা)</option>
+                <option value="২য়">২য় তাগাদা (চূড়ান্ত সময়)</option>
+                <option value="চূড়ান্ত">আইনি নোটিশের পূর্ববর্তী সতর্কবার্তা</option>
+            </select>
+        </div>
+        <div class="field full-width">
+            <label>ঠিকানা (বর্তমান/স্থায়ী)</label>
+            <input type="text" id="address" placeholder="গ্রাম, ডাকঘর, উপজেলা, জেলা">
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="gen-btn" onclick="buildLetter()">চিঠি তৈরি করুন</button>
+        <button id="pBtn" class="print-btn" onclick="window.print()">প্রিন্ট / PDF ডাউনলোড</button>
+    </div>
+</div>
+
+<div id="letter-template">
+    <div class="bank-header">
+        <h1 style="margin:0; font-size: 24px;">আপনার প্রতিষ্ঠানের নাম এখানে</h1>
+        <p style="margin:5px 0;">প্রধান কার্যালয় / শাখা অফিসের পূর্ণ ঠিকানা</p>
+    </div>
+
+    <div style="display: flex; justify-content: space-between;">
+        <span>সূত্র নং: লোন/ডিফল্ট/২০২৬/___</span>
+        <span>তারিখ: <span id="out-curr-date"></span></span>
+    </div>
+
+    <div style="margin-top: 30px;">
+        প্রাপক,<br>
+        <span class="data-tag" id="out-name"></span><br>
+        <span id="out-address"></span><br>
+        হিসাব নং: <span class="data-tag" id="out-acc"></span>
+    </div>
+
+    <div class="subject-line">
+        বিষয়: ঋণ খেলাপী হওয়ার কারণে বকেয়া ঋণ (বকেয়া <span id="out-total"></span>/-) পরিশোধের জন্য <span id="out-level"></span> তাগাদা পত্র।
+    </div>
+
+    <p>জনাব,</p>
+    <p>
+        উপযুক্ত বিষয়ের প্রেক্ষিতে আপনাকে জানানো যাচ্ছে যে, আমাদের প্রতিষ্ঠানের সাথে আপনার সম্পাদিত ঋণ চুক্তি অনুযায়ী গৃহীত ঋণের টাকা আপনি নিয়মিত পরিশোধ করছেন না। আপনার ঋণ হিসাবটি গত <span class="data-tag" id="out-def-date"></span> ইং তারিখ হতে ব্যাংকিং নীতিমালা অনুযায়ী <span class="data-tag" id="out-class"></span> হিসেবে শ্রেণীবদ্ধ (Defaulted) করা হয়েছে।
+    </p>
+
+    <p id="dynamic-text"></p>
+
+    <p>
+        বর্তমানে আপনার মোট পাওনা দাঁড়িয়েছে <span class="data-tag" id="out-amount-bold"></span>/- টাকা মাত্র। আগামী <strong>৭ কার্যদিবসের</strong> মধ্যে উক্ত টাকা সরাসরি আমাদের শাখায় এসে জমা প্রদান করার জন্য আপনাকে বিশেষভাবে নির্দেশ প্রদান করা যাচ্ছে।
+    </p>
+
+    <p style="color: #b91c1c; font-weight: bold;">
+        ব্যর্থতায়, আমাদের প্রতিষ্ঠান আপনার বিরুদ্ধে 'অর্থঋণ আদালত আইন, ২০০৩' অথবা প্রচলিত আইন অনুযায়ী বন্ধকী সম্পত্তি নিলাম এবং আইনগত মামলা দায়ের করতে বাধ্য হবে, যার যাবতীয় খরচ ও দায়ভার আপনাকে বহন করতে হবে।
+    </p>
+
+    <p>আশা করি, আপনি দ্রুত যোগাযোগ করে আইনি জটিলতা এড়িয়ে চলবেন।</p>
+
+    <div class="footer">
+        ধন্যবাদান্তে,<br><br><br>
+        --------------------------<br>
+        (ব্যবস্থাপক/অধিকৃত কর্মকর্তা)<br>
+        ঋণ ও অগ্রিম বিভাগ
+    </div>
+</div>
+
+<script>
+    function buildLetter() {
+        const name = document.getElementById('bName').value;
+        const due = document.getElementById('totalDue').value;
+        const level = document.getElementById('noticeLevel').value;
+
+        if(!name || !due) {
+            alert("দয়া করে নাম এবং বকেয়া টাকার পরিমাণ দিন।");
+            return;
+        }
+
+        // Fill Fields
+        document.getElementById('out-name').innerText = name;
+        document.getElementById('out-address').innerText = document.getElementById('address').value;
+        document.getElementById('out-acc').innerText = document.getElementById('accNo').value;
+        document.getElementById('out-total').innerText = Number(due).toLocaleString('bn-BD');
+        document.getElementById('out-amount-bold').innerText = Number(due).toLocaleString('bn-BD');
+        document.getElementById('out-def-date').innerText = document.getElementById('defDate').value;
+        document.getElementById('out-class').innerText = document.getElementById('loanClass').value;
+        document.getElementById('out-level').innerText = level;
+        document.getElementById('out-curr-date').innerText = new Date().toLocaleDateString('bn-BD');
+
+        // Logic for Dynamic Body Text
+        let msg = "";
+        if(level === "১ম") {
+            msg = "আপনার কিস্তি বকেয়া থাকা সত্ত্বেও আপনি আমাদের সাথে যোগাযোগ করেননি। এটি ব্যাংকিং শৃঙ্খলার পরিপন্থী। আমরা আপনার কাছ থেকে দ্রুত ইতিবাচক সাড়া আশা করি।";
+        } else if(level === "২য়") {
+            msg = "এর আগেও আপনাকে নোটিশ করা হয়েছিল, কিন্তু আপনি কোনো কিস্তি পরিশোধ করেননি। আপনার এই উদাসীনতা আপনাকে 'ইচ্ছাকৃত ঋণ খেলাপী' হিসেবে চিহ্নিত করতে পারে।";
+        } else {
+            msg = "এটি আপনার জন্য চূড়ান্ত সতর্কবার্তা। আপনার বিরুদ্ধে আইনি ব্যবস্থা গ্রহণের ফাইল ইতোমধ্যেই প্রক্রিয়ায় রয়েছে। মামলা থেকে বাঁচতে এটিই আপনার শেষ সুযোগ।";
+        }
+        document.getElementById('dynamic-text').innerText = msg;
+
+        // Reveal Letter
+        document.getElementById('letter-template').style.display = 'block';
+        document.getElementById('pBtn').style.display = 'block';
+        window.scrollTo({ top: document.getElementById('letter-template').offsetTop, behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
